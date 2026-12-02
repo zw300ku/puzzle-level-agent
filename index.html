@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>益智闯关 · 10 关脑筋急转弯</title>
+<style>
+body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;max-width:720px;margin:0 auto;padding:20px 16px 60px;color:#222;line-height:1.6}
+h1{font-size:22px;margin:8px 0 4px}
+.sub{color:#666;font-size:14px;margin:0 0 16px}
+.honest{background:#fff7e6;border:1px solid #f0c36d;border-radius:8px;padding:10px 12px;font-size:14px;margin:12px 0}
+.status{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:14px;background:#f6f6f6;border-radius:8px;padding:10px 12px;margin:14px 0 8px}
+.status b{color:#111}
+.bar{height:8px;background:#eee;border-radius:4px;overflow:hidden;margin:0 0 18px}
+#barFill{height:100%;width:0;background:#2e7d32;border-radius:4px}
+#typeLabel{font-size:14px;color:#666}
+#question{font-size:19px;font-weight:700;margin:8px 0 14px}
+#memoryBox{background:#eef4ff;border:1px solid #9db8e8;border-radius:8px;padding:16px;text-align:center;margin:0 0 14px}
+#memorySeq{font-size:40px;letter-spacing:14px;font-weight:700}
+#memoryCount{font-size:14px;color:#555;margin-top:6px}
+#answerInput{font-size:18px;padding:10px 12px;border:1px solid #ccc;border-radius:8px;width:100%;box-sizing:border-box}
+button{font-size:16px;padding:10px 18px;border:none;border-radius:8px;background:#222;color:#fff;margin:12px 8px 0 0;cursor:pointer}
+button.secondary{background:#eee;color:#222}
+button:disabled{opacity:.45;cursor:default}
+.choice{font-size:28px;padding:12px 26px}
+#feedback{font-size:15px;margin-top:16px;white-space:pre-wrap}
+#feedback.good{color:#2e7d32}
+#feedback.bad{color:#b3261e}
+#hintBox{font-size:14px;background:#eef6ee;border:1px solid #9ccc9c;border-radius:8px;padding:10px 12px;margin-top:14px}
+#winBox{text-align:center;border:1px solid #9ccc9c;background:#f2faf2;border-radius:10px;padding:24px 16px;margin-top:8px}
+#winBox h2{font-size:24px;margin:0 0 8px}
+.note{font-size:13px;color:#777;margin-top:18px}
+</style>
+</head>
+<body>
+<h1>益智闯关</h1>
+<p class="sub">10 关混合题型：数字推理、图形规律、字谜、逻辑推理、速算、记忆。答对进下一关。</p>
+<div class="honest">先说清楚：题目是手工做的固定答案，每关只有一个正确答案；答错不会只说“错了”，会讲规律帮你再想；答错两次会讲清解题思路，但答案仍需自己输入。</div>
+
+<div class="status">
+<span id="levelLabel">第 1 / 10 关</span>
+<span id="scoreLabel">分数：0</span>
+<span id="timeLabel">用时：00:00</span>
+<span id="hintLabel">提示：3 次</span>
+</div>
+<div class="bar"><div id="barFill"></div></div>
+
+<div id="gameBox">
+<div id="typeLabel"></div>
+<div id="question"></div>
+<div id="memoryBox" hidden>
+<div id="memorySeq"></div>
+<div id="memoryCount"></div>
+</div>
+<div id="inputRow">
+<input id="answerInput" placeholder="输入答案" autocomplete="off">
+<button id="submitBtn">提交答案</button>
+</div>
+<div id="choiceRow" hidden></div>
+<div>
+<button id="hintBtn" class="secondary">提示</button>
+<button id="reviewBtn" class="secondary" hidden>再看一次</button>
+<button id="restartBtn" class="secondary">重新开始</button>
+</div>
+<div id="feedback"></div>
+<div id="hintBox" hidden></div>
+</div>
+
+<div id="winBox" hidden>
+<h2>通关！</h2>
+<p id="winStats"></p>
+<button id="againBtn">再玩一次</button>
+</div>
+
+<p class="note">计分：每关满分 100 分，答错一次扣 10 分，用一次提示扣 20 分，每关最低 10 分；10 关总分满分 1000 分。计时从打开页面开始，到通关停止，只做记录。</p>
+
+<script>
+"use strict";
+// ---------- 题目数据：手工固定答案，每关唯一 ----------
+// input: "text" 输入答案；"choice" 点选项。memory: 记忆关要记的数字。
+var LEVELS = [
+{n:1, type:"数字推理", q:"2、4、6、8，下一个数是几？", input:"text", answer:"10",
+ hint:"每次加的数都一样。",
+ teach:"不对。2 到 4 增加了多少？4 到 6 呢？再算一次。",
+ why:"每次加 2。2 + 2 = 4，4 + 2 = 6，6 + 2 = 8，8 + 2 = 10。"},
+{n:2, type:"数学速算", q:"15 + 23 − 9 = ?", input:"text", answer:"29",
+ hint:"先算加法，再算减法。",
+ teach:"不对。15 + 23 是多少？再减 9。",
+ why:"先算加法，15 + 23 = 38；再算减法，38 − 9 = 29。"},
+{n:3, type:"字谜", q:"什么东西越洗越脏？", input:"text", answer:"水",
+ hint:"洗东西的时候离不开它。",
+ teach:"不对。洗东西离不开它，洗完它自己变脏了。",
+ why:"用水洗东西，脏东西都跑到水里，水就变脏了。"},
+{n:4, type:"逻辑推理", q:"一队人排队，小明前面有 3 个人，后面有 5 个人，这一队一共有几个人？", input:"text", answer:"9",
+ hint:"别忘了数上小明自己。",
+ teach:"不对。前面 3 个、后面 5 个，中间还有谁？",
+ why:"前面 3 人 + 小明自己 1 人 + 后面 5 人 = 9 人。容易漏掉小明自己。"},
+{n:5, type:"数字推理", q:"1、1、2、3、5、8，下一个数是几？", input:"text", answer:"13",
+ hint:"后一个数和前面两个数有关。",
+ teach:"不对。1 + 1 = 2，1 + 2 = 3，接下来呢？",
+ why:"每个数都是前面两个数之和。1 + 1 = 2，1 + 2 = 3，2 + 3 = 5，3 + 5 = 8，5 + 8 = 13。"},
+{n:6, type:"图形规律", q:"△ ○ □ △ ○ □ △ ○，下一个图形是哪个？", input:"choice", options:["△","○","□"], answer:"□",
+ hint:"三个图形一组，循环出现。",
+ teach:"不对。△ ○ □ 是一组，数数每组有几个。",
+ why:"△ ○ □ 三个一组循环出现。题目给了 8 个图形：△、○、□、△、○、□、△、○，第 9 个回到 □。"},
+{n:7, type:"字谜", q:"什么字，人人都会读错？", input:"text", answer:"错",
+ hint:"答案就藏在问题里。",
+ teach:"不对。问题里说“读错”，哪个字就是“错”本身？",
+ why:"答案就是“错”字本身。大家说的“读错了”，读的正是“错”这个字。"},
+{n:8, type:"逻辑推理", q:"一个农民有 17 只羊，除了 9 只以外都死了，还剩几只羊？", input:"text", answer:"9",
+ hint:"“除了 9 只以外”是什么意思？",
+ teach:"不对。死了的是“除了 9 只以外”的那些，剩下的就是那 9 只。",
+ why:"“除了 9 只以外都死了”，就是死了 17 − 9 = 8 只，还剩 9 只。容易被“都死了”带偏。"},
+{n:9, type:"数学速算", q:"1 + 2 + 3 + … + 20 = ?", input:"text", answer:"210",
+ hint:"首尾配对：1 + 20、2 + 19……",
+ teach:"不对。1 + 20 = 21，2 + 19 = 21，一共有多少对 21？",
+ why:"首尾配对。1 + 20 = 21，2 + 19 = 21，一共 10 对 21，21 × 10 = 210。也可以用公式 (1 + 20) × 20 ÷ 2 = 210。"},
+{n:10, type:"记忆", q:"记住下面这串数字，5 秒后它会消失，请按顺序输入。", input:"text", memory:"73915", answer:"73915",
+ hint:"按顺序分两段记：739、15。",
+ teach:"不对。再看一次，按顺序记：先记前三个，再记后两个。",
+ why:"5 位数字各不相同，按顺序记：先记前三个 739，再记后两个 15。"}
+];
+
+// ---------- 纯逻辑：不碰 DOM，Node 测试直接跑这些函数 ----------
+// 输入归一化：去掉空白，全角数字转半角。
+function normalizeInput(s){
+  var t = String(s == null ? "" : s).replace(/\s+/g, "");
+  t = t.replace(/[０-９]/g, function(ch){ return String.fromCharCode(ch.charCodeAt(0) - 0xFEE0); });
+  return t;
+}
+function checkAnswer(level, raw){
+  var input = normalizeInput(raw);
+  if(!input) return false;
+  var expected = normalizeInput(level.answer);
+  var numIn = Number(input), numEx = Number(expected);
+  if(!isNaN(numIn) && !isNaN(numEx)) return numIn === numEx;
+  return input === expected;
+}
+// 每关得分：100 起，答错一次扣 10，用一次提示扣 20，最低 10。
+function scoreForLevel(wrong, hints){
+  var s = 100 - 10 * wrong - 20 * hints;
+  return s < 10 ? 10 : s;
+}
+function formatTime(sec){
+  var m = Math.floor(sec / 60), s = sec % 60;
+  return (m < 10 ? "0" + m : "" + m) + ":" + (s < 10 ? "0" + s : "" + s);
+}
+function newGame(){
+  return {levelIndex:0, score:0, hints:3, wrongTotal:0, hintsUsed:0,
+    levelWrong:0, levelHints:0, finished:false};
+}
+// 提交答案：答对加分并进下一关（或通关），答错留在本关。
+function submitAnswer(game, level, raw){
+  if(game.finished) return {ok:false, correct:false, message:"已经通关了。"};
+  if(checkAnswer(level, raw)){
+    var gained = scoreForLevel(game.levelWrong, game.levelHints);
+    game.score += gained;
+    var last = game.levelIndex === LEVELS.length - 1;
+    game.levelWrong = 0;
+    game.levelHints = 0;
+    if(last){ game.finished = true; } else { game.levelIndex++; }
+    return {ok:true, correct:true, gained:gained, finished:game.finished};
+  }
+  game.levelWrong++;
+  game.wrongTotal++;
+  return {ok:true, correct:false, wrongCount:game.levelWrong};
+}
+// 用提示：每局 3 次，用完返回 null。
+function useHint(game){
+  if(game.hints <= 0) return null;
+  game.hints--;
+  game.hintsUsed++;
+  game.levelHints++;
+  return LEVELS[game.levelIndex].hint;
+}
+
+// ---------- 界面：只在浏览器里跑 ----------
+if(typeof document !== "undefined"){
+var game = newGame();
+var startMs = Date.now();
+var locked = false;
+var memTimer = null;
+var memViews = 0;
+var memSecondsLeft = 0;
+
+var el = {
+  levelLabel: document.getElementById("levelLabel"),
+  scoreLabel: document.getElementById("scoreLabel"),
+  timeLabel: document.getElementById("timeLabel"),
+  hintLabel: document.getElementById("hintLabel"),
+  barFill: document.getElementById("barFill"),
+  typeLabel: document.getElementById("typeLabel"),
+  question: document.getElementById("question"),
+  memoryBox: document.getElementById("memoryBox"),
+  memorySeq: document.getElementById("memorySeq"),
+  memoryCount: document.getElementById("memoryCount"),
+  answerInput: document.getElementById("answerInput"),
+  submitBtn: document.getElementById("submitBtn"),
+  choiceRow: document.getElementById("choiceRow"),
+  inputRow: document.getElementById("inputRow"),
+  hintBtn: document.getElementById("hintBtn"),
+  reviewBtn: document.getElementById("reviewBtn"),
+  restartBtn: document.getElementById("restartBtn"),
+  feedback: document.getElementById("feedback"),
+  hintBox: document.getElementById("hintBox"),
+  gameBox: document.getElementById("gameBox"),
+  winBox: document.getElementById("winBox"),
+  winStats: document.getElementById("winStats"),
+  againBtn: document.getElementById("againBtn")
+};
+
+function currentLevel(){ return LEVELS[game.levelIndex]; }
+function updateStatus(){
+  el.levelLabel.textContent = game.finished ? "已通关" : "第 " + (game.levelIndex + 1) + " / 10 关";
+  el.scoreLabel.textContent = "分数：" + game.score;
+  el.hintLabel.textContent = "提示：" + game.hints + " 次";
+  el.barFill.style.width = (game.finished ? 100 : game.levelIndex * 10) + "%";
+  el.hintBtn.disabled = game.hints <= 0;
+}
+function showMemory(){
+  var lv = currentLevel();
+  memViews++;
+  el.memoryBox.hidden = false;
+  el.memorySeq.textContent = lv.memory.split("").join(" ");
+  memSecondsLeft = 5;
+  el.memoryCount.textContent = "还剩 " + memSecondsLeft + " 秒";
+  el.answerInput.disabled = true;
+  el.submitBtn.disabled = true;
+  el.reviewBtn.hidden = true;
+  if(memTimer) clearInterval(memTimer);
+  memTimer = setInterval(function(){
+    memSecondsLeft--;
+    if(memSecondsLeft <= 0){
+      clearInterval(memTimer);
+      memTimer = null;
+      el.memoryBox.hidden = true;
+      el.answerInput.disabled = false;
+      el.submitBtn.disabled = false;
+      if(memViews < 2) el.reviewBtn.hidden = false;
+      el.answerInput.focus();
+    } else {
+      el.memoryCount.textContent = "还剩 " + memSecondsLeft + " 秒";
+    }
+  }, 1000);
+}
+function render(){
+  locked = false;
+  var lv = currentLevel();
+  updateStatus();
+  el.typeLabel.textContent = "第 " + lv.n + " 关 · " + lv.type;
+  el.question.textContent = lv.q;
+  el.feedback.textContent = "";
+  el.feedback.className = "";
+  el.hintBox.hidden = true;
+  el.answerInput.value = "";
+  el.answerInput.disabled = false;
+  el.submitBtn.disabled = false;
+  if(lv.input === "choice"){
+    el.inputRow.hidden = true;
+    el.choiceRow.hidden = false;
+    el.choiceRow.innerHTML = "";
+    lv.options.forEach(function(opt){
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "choice secondary";
+      b.textContent = opt;
+      b.addEventListener("click", function(){ onSubmit(opt); });
+      el.choiceRow.appendChild(b);
+    });
+  } else {
+    el.inputRow.hidden = false;
+    el.choiceRow.hidden = true;
+    el.answerInput.placeholder = lv.memory ? "按顺序输入 5 位数字" : "输入答案";
+    el.answerInput.inputMode = lv.memory ? "numeric" : "text";
+  }
+  if(lv.memory){
+    memViews = 0;
+    showMemory();
+  } else {
+    el.memoryBox.hidden = true;
+    el.reviewBtn.hidden = true;
+  }
+  el.answerInput.focus();
+}
+function onSubmit(raw){
+  if(locked || game.finished) return;
+  var lv = currentLevel();
+  var value = (typeof raw === "string") ? raw : el.answerInput.value;
+  var res = submitAnswer(game, lv, value);
+  if(!res.ok) return;
+  if(res.correct){
+    locked = true;
+    el.answerInput.disabled = true;
+    el.submitBtn.disabled = true;
+    el.feedback.className = "good";
+    el.feedback.textContent = "答对了！本关 +" + res.gained + " 分。" + lv.why;
+    updateStatus();
+    setTimeout(function(){
+      if(game.finished){ showWin(); } else { render(); }
+    }, 1600);
+  } else {
+    el.feedback.className = "bad";
+    var msg = lv.teach;
+    if(res.wrongCount >= 2) msg += " " + lv.why;
+    el.feedback.textContent = msg;
+    el.answerInput.value = "";
+    el.answerInput.focus();
+  }
+}
+function showWin(){
+  var secs = Math.floor((Date.now() - startMs) / 1000);
+  el.gameBox.hidden = true;
+  el.winBox.hidden = false;
+  el.winStats.textContent = "总分 " + game.score + " / 1000 分，用时 " + formatTime(secs) +
+    "，答错 " + game.wrongTotal + " 次，用了 " + game.hintsUsed + " 次提示。";
+  el.levelLabel.textContent = "已通关";
+  el.barFill.style.width = "100%";
+}
+function resetGame(){
+  if(memTimer){ clearInterval(memTimer); memTimer = null; }
+  game = newGame();
+  startMs = Date.now();
+  el.winBox.hidden = true;
+  el.gameBox.hidden = false;
+  render();
+}
+el.submitBtn.addEventListener("click", function(){ onSubmit(); });
+el.answerInput.addEventListener("keydown", function(e){ if(e.key === "Enter") onSubmit(); });
+el.hintBtn.addEventListener("click", function(){
+  var h = useHint(game);
+  if(h === null){
+    el.hintBox.hidden = false;
+    el.hintBox.textContent = "提示已经用完了。";
+    return;
+  }
+  el.hintBox.hidden = false;
+  el.hintBox.textContent = "提示：" + h;
+  updateStatus();
+});
+el.reviewBtn.addEventListener("click", function(){ showMemory(); });
+el.restartBtn.addEventListener("click", resetGame);
+el.againBtn.addEventListener("click", resetGame);
+setInterval(function(){
+  if(!game.finished){
+    el.timeLabel.textContent = "用时：" + formatTime(Math.floor((Date.now() - startMs) / 1000));
+  }
+}, 1000);
+render();
+}
+</script>
+</body>
+</html>
